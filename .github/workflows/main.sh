@@ -32,8 +32,6 @@ done < <(printf '%s\n' \
 gcc -W{all,extra,pedantic,shadow,conversion} -O2 -o ewpi{,*.c}
 
 if [[ -n "${MSYSTEM:-}" ]]; then
-    # ewpi is a native Windows executable. Give it a Windows-form PATH so
-    # Win32 process and file lookup can find the tools installed by MSYS2.
     PATH="$(cygpath -pw "$PATH")" ./ewpi --verbose --host=x86_64-w64-mingw32
 else
     ./ewpi --verbose --host=x86_64-w64-mingw32
