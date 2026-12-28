@@ -25,8 +25,10 @@ f_setup
 
 while read -r; do
     command -V "${REPLY}"
-done < <(printf '%s\n' x86_64-w64-mingw32-gcc meson make python perl ninja nasm gperf wget bison flex)
+done < <(printf '%s\n' \
+    x86_64-w64-mingw32-gcc meson make python perl ninja nasm yasm gperf wget bison flex \
+    itstool makensis git tar patch autoreconf pkg-config)
 
 gcc -W{all,extra,pedantic,shadow,conversion} -O2 -o ewpi{,*.c}
 
-./ewpi --verbose --host=x86_64-w64-mingw64
+./ewpi --verbose --host=x86_64-w64-mingw32

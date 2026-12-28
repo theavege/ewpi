@@ -2,6 +2,7 @@
 name: Make
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: '0 0 1 * *'
   pull_request:
@@ -11,10 +12,19 @@ on:
     branches:
       - master
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   make:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # This job builds the complete package set, so allow slow upstream builds
+    # and occasional hosted-runner contention to finish.
+    timeout-minutes: 360
     strategy:
       matrix:
         os:
@@ -33,16 +43,29 @@ jobs:
         with:
           msystem: mingw64
           update: true
+          install: >-
+            autotools
+            git
+            patch
+            perl
+            tar
+            wget
           pacboy: |
             gcc:p
             gperf:p
             nasm:p
+            yasm:p
             cmake:p
             make:p
+            python:p
             ninja:p
             meson:p
             itstool:p
             gettext-tools:p
+            pkgconf:p
+            bison:p
+            flex:p
+            nsis:p
 
       - name: Build on Windows
         if: runner.os == 'Windows'
