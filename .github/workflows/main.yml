@@ -35,6 +35,13 @@ jobs:
           update: true
           pacboy: |
             gcc:p
+            gperf:p
+            nasm:p
+            cmake:p
+            ninja:p
+            meson:p
+            itstool:p
+            gettext-tools:p
 
       - name: Build on Windows
         if: runner.os == 'Windows'
