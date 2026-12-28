@@ -522,6 +522,40 @@ _ew_win_use_tooldir(const char *host)
     return 1;
 }
 
+/* Use an already target-prefixed compiler in PATH. MSYS2 provides these
+ * wrappers in mingw64/bin; using them avoids copying gcc.exe, which may not
+ * be present under the unprefixed name in every toolchain layout. */
+static int
+_ew_win_use_host_tools(const char *host)
+{
+    char name[256];
+    char compiler[EW_PATH_SIZE];
+    char oldpath[32768];
+    char newpath[32768];
+    char *slash;
+    DWORD got;
+    int written;
+
+    if (snprintf(name, sizeof(name), "%s-gcc.exe", host) < 0 ||
+        !_ew_win_find_exe(name, compiler, sizeof(compiler)))
+        return 0;
+    slash = strrchr(compiler, '\\');
+    if (!slash)
+        slash = strrchr(compiler, '/');
+    if (!slash)
+        return 0;
+    *slash = '\0';
+
+    got = GetEnvironmentVariableA("PATH", oldpath, (DWORD)sizeof(oldpath));
+    if (got == 0 || got >= sizeof(oldpath))
+        oldpath[0] = '\0';
+    written = snprintf(newpath, sizeof(newpath), "%s;%s", compiler, oldpath);
+    if (written < 0 || (size_t)written >= sizeof(newpath) ||
+        !SetEnvironmentVariableA("PATH", newpath))
+        return 0;
+    return 1;
+}
+
 #endif
 
 static int
@@ -530,7 +564,8 @@ _ew_requirements(const char *host)
     int ret;
 
 #ifdef _WIN32
-    if (_ew_win_use_tooldir(host) || _ew_win_tools_beside_self(host))
+    if (_ew_win_use_tooldir(host) || _ew_win_tools_beside_self(host) ||
+        _ew_win_use_host_tools(host))
     {
         for (int i = 0; _ew_req_host[i]; i++)
         {
