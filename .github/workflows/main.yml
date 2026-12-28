@@ -38,6 +38,7 @@ jobs:
             gperf:p
             nasm:p
             cmake:p
+            make:p
             ninja:p
             meson:p
             itstool:p
