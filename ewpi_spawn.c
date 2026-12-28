@@ -22,10 +22,7 @@ int ewpi_spawnv(const char *host, const char *prog, const char *arg)
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     SECURITY_ATTRIBUTES sa;
-    HANDLE pipe_out_read = NULL;
-    HANDLE pipe_out_write = NULL;
-    HANDLE pipe_err_read = NULL;
-    HANDLE pipe_err_write = NULL;
+    HANDLE null_handle = INVALID_HANDLE_VALUE;
     DWORD exit_code = 1;
     BOOL res = FALSE;
     int written;
@@ -54,17 +51,10 @@ int ewpi_spawnv(const char *host, const char *prog, const char *arg)
     sa.nLength = sizeof(SECURITY_ATTRIBUTES);
     sa.lpSecurityDescriptor = NULL;
     sa.bInheritHandle = TRUE;
-
-    if (!CreatePipe(&pipe_out_read, &pipe_out_write, &sa, 0))
-        goto cleanup;
-
-    if (!SetHandleInformation(pipe_out_read, HANDLE_FLAG_INHERIT, 0))
-        goto cleanup;
-
-    if (!CreatePipe(&pipe_err_read, &pipe_err_write, &sa, 0))
-        goto cleanup;
-
-    if (!SetHandleInformation(pipe_err_read, HANDLE_FLAG_INHERIT, 0))
+    null_handle = CreateFileA("NUL", GENERIC_READ | GENERIC_WRITE,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (null_handle == INVALID_HANDLE_VALUE)
         goto cleanup;
 
     ZeroMemory(&pi, sizeof(pi));
@@ -72,17 +62,18 @@ int ewpi_spawnv(const char *host, const char *prog, const char *arg)
     ZeroMemory(&si, sizeof(si));
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdError = pipe_err_write;
-    si.hStdOutput = pipe_out_write;
+    si.hStdInput = null_handle;
+    si.hStdError = null_handle;
+    si.hStdOutput = null_handle;
 
-    if (!CreateProcessA(NULL, cmd, NULL, NULL,
-                        TRUE, 0UL, NULL, NULL, &si, &pi))
+    if (!CreateProcessA(NULL, cmd, NULL, NULL, TRUE, 0UL, NULL, NULL, &si, &pi))
+    {
+        fprintf(stderr, "ewpi: CreateProcess failed for '%s' (Windows error %lu)\n",
+                cmd, (unsigned long)GetLastError());
         goto cleanup;
-
-    CloseHandle(pipe_err_write);
-    pipe_err_write = NULL;
-    CloseHandle(pipe_out_write);
-    pipe_out_write = NULL;
+    }
+    CloseHandle(null_handle);
+    null_handle = INVALID_HANDLE_VALUE;
 
     WaitForSingleObject(pi.hProcess, INFINITE);
 
@@ -98,7 +89,11 @@ int ewpi_spawnv(const char *host, const char *prog, const char *arg)
         goto cleanup;
 
     if (exit_code != 0UL)
+    {
+        fprintf(stderr, "ewpi: '%s' exited with code %lu\n",
+                cmd, (unsigned long)exit_code);
         goto cleanup;
+    }
 
     return 1;
 
@@ -109,17 +104,8 @@ cleanup:
     if (pi.hThread != NULL)
         CloseHandle(pi.hThread);
 
-    if (pipe_out_read != NULL)
-        CloseHandle(pipe_out_read);
-
-    if (pipe_out_write != NULL)
-        CloseHandle(pipe_out_write);
-
-    if (pipe_err_read != NULL)
-        CloseHandle(pipe_err_read);
-
-    if (pipe_err_write != NULL)
-        CloseHandle(pipe_err_write);
+    if (null_handle != INVALID_HANDLE_VALUE)
+        CloseHandle(null_handle);
 
     return 0;
 }

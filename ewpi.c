@@ -598,7 +598,8 @@ _ew_requirements(const char *host)
             return 0;
         if (!CopyFileA(src_path, dst_path, FALSE))
         {
-            printf("  %s : no\n", _ew_req_host[i]);
+            printf("  %s : no (failed to copy %s, Windows error %lu)\n",
+                   _ew_req_host[i], src_path, (unsigned long)GetLastError());
             fflush(stdout);
             return 0;
         }
