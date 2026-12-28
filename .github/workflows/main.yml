@@ -54,7 +54,6 @@ jobs:
             gcc:p
             gperf:p
             nasm:p
-            yasm:p
             cmake:p
             make:p
             python:p
@@ -63,9 +62,6 @@ jobs:
             itstool:p
             gettext-tools:p
             pkgconf:p
-            bison:p
-            flex:p
-            nsis:p
 
       - name: Build on Windows
         if: runner.os == 'Windows'
