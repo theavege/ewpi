@@ -569,7 +569,19 @@ _ew_requirements(const char *host)
     {
         for (int i = 0; _ew_req_host[i]; i++)
         {
-            ret = ewpi_spawnv(host, _ew_req_host[i], "--version");
+            if (strcmp(_ew_req_host[i], "dlltool") == 0)
+            {
+                char name[256];
+                char path[EW_PATH_SIZE];
+
+                ret = snprintf(name, sizeof(name), "%s-%s.exe", host,
+                               _ew_req_host[i]) >= 0 &&
+                      _ew_win_find_exe(name, path, sizeof(path));
+            }
+            else
+            {
+                ret = ewpi_spawnv(host, _ew_req_host[i], "--version");
+            }
             printf("  %s : %s\n", _ew_req_host[i], ret ? "yes" : "no");
             fflush(stdout);
             if (!ret)
