@@ -23,11 +23,21 @@ set -xeuo pipefail
 
 f_setup
 
+if [[ "${MSYSTEM:-}" == CLANG64 ]]; then
+    tool_dir="$(dirname "$(command -v x86_64-w64-mingw32-gcc)")"
+    for tool in ar dlltool nm ranlib strip windres ld; do
+        cp "$(command -v "${tool}")" "${tool_dir}/x86_64-w64-mingw32-${tool}.exe"
+    done
+fi
+
 while read -r; do
     command -V "${REPLY}"
 done < <(printf '%s\n' \
-    x86_64-w64-mingw32-gcc meson make python perl ninja nasm gperf wget \
-    itstool make git tar patch autoreconf pkg-config)
+    x86_64-w64-mingw32-gcc x86_64-w64-mingw32-g++ x86_64-w64-mingw32-ar \
+    x86_64-w64-mingw32-dlltool x86_64-w64-mingw32-nm x86_64-w64-mingw32-ranlib \
+    x86_64-w64-mingw32-strip x86_64-w64-mingw32-windres x86_64-w64-mingw32-ld \
+    meson make python perl ninja nasm yasm gperf wget bison flex itstool makensis \
+    git tar patch autoreconf pkg-config)
 
 gcc -W{all,extra,pedantic,shadow,conversion} -O2 -o ewpi{,*.c}
 
