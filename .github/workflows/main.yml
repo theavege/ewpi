@@ -45,6 +45,8 @@ jobs:
           update: true
           install: >-
             autotools
+            bison
+            flex
             git
             patch
             perl
@@ -63,8 +65,6 @@ jobs:
             itstool:p
             gettext-tools:p
             pkgconf:p
-            bison:p
-            flex:p
             nsis:p
             llvm-tools:p
             lld:p
