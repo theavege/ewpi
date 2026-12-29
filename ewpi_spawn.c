@@ -26,6 +26,7 @@ int ewpi_spawnv(const char *host, const char *prog, const char *arg)
     DWORD exit_code = 1;
     BOOL res = FALSE;
     int written;
+    int success = 0;
 
     if (prog == NULL || *prog == '\0')
         return 0;
@@ -47,6 +48,7 @@ int ewpi_spawnv(const char *host, const char *prog, const char *arg)
     if (written < 0 || (size_t)written >= sizeof(cmd))
         return 0;
 
+    ZeroMemory(&pi, sizeof(pi));
     ZeroMemory(&sa, sizeof(sa));
     sa.nLength = sizeof(SECURITY_ATTRIBUTES);
     sa.lpSecurityDescriptor = NULL;
@@ -54,60 +56,45 @@ int ewpi_spawnv(const char *host, const char *prog, const char *arg)
     null_handle = CreateFileA("NUL", GENERIC_READ | GENERIC_WRITE,
                               FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (null_handle == INVALID_HANDLE_VALUE)
-        goto cleanup;
-
-    ZeroMemory(&pi, sizeof(pi));
-
-    ZeroMemory(&si, sizeof(si));
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = null_handle;
-    si.hStdError = null_handle;
-    si.hStdOutput = null_handle;
-
-    if (!CreateProcessA(NULL, cmd, NULL, NULL, TRUE, 0UL, NULL, NULL, &si, &pi))
+    if (null_handle != INVALID_HANDLE_VALUE)
     {
-        fprintf(stderr, "ewpi: CreateProcess failed for '%s' (Windows error %lu)\n",
-                cmd, (unsigned long)GetLastError());
-        goto cleanup;
+        ZeroMemory(&si, sizeof(si));
+        si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = null_handle;
+        si.hStdError = null_handle;
+        si.hStdOutput = null_handle;
+
+        if (CreateProcessA(NULL, cmd, NULL, NULL, TRUE, 0UL, NULL, NULL, &si, &pi))
+        {
+            CloseHandle(null_handle);
+            null_handle = INVALID_HANDLE_VALUE;
+
+            WaitForSingleObject(pi.hProcess, INFINITE);
+            res = GetExitCodeProcess(pi.hProcess, &exit_code);
+            if (res && exit_code == 0UL)
+                success = 1;
+            else if (res)
+                fprintf(stderr, "ewpi: '%s' exited with code %lu\n",
+                        cmd, (unsigned long)exit_code);
+            else
+                fprintf(stderr, "ewpi: could not read exit code for '%s' (Windows error %lu)\n",
+                        cmd, (unsigned long)GetLastError());
+        }
+        else
+        {
+            fprintf(stderr, "ewpi: CreateProcess failed for '%s' (Windows error %lu)\n",
+                    cmd, (unsigned long)GetLastError());
+        }
     }
-    CloseHandle(null_handle);
-    null_handle = INVALID_HANDLE_VALUE;
-
-    WaitForSingleObject(pi.hProcess, INFINITE);
-
-    res = GetExitCodeProcess(pi.hProcess, &exit_code);
-
-    CloseHandle(pi.hProcess);
-    pi.hProcess = NULL;
-
-    CloseHandle(pi.hThread);
-    pi.hThread = NULL;
-
-    if (!res)
-        goto cleanup;
-
-    if (exit_code != 0UL)
-    {
-        fprintf(stderr, "ewpi: '%s' exited with code %lu\n",
-                cmd, (unsigned long)exit_code);
-        goto cleanup;
-    }
-
-    return 1;
-
-cleanup:
     if (pi.hProcess != NULL)
         CloseHandle(pi.hProcess);
-
     if (pi.hThread != NULL)
         CloseHandle(pi.hThread);
-
     if (null_handle != INVALID_HANDLE_VALUE)
         CloseHandle(null_handle);
 
-    return 0;
+    return success;
 }
 
 #else
